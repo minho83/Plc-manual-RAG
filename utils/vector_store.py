@@ -19,7 +19,7 @@ class VectorStore:
         
         logger.info("🔧 Loading embedding model...")
         self.embeddings = HuggingFaceEmbeddings(
-            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_name="intfloat/multilingual-e5-base",  # 업그레이드된 임베딩 모델
             model_kwargs={'device': 'cpu'},
             encode_kwargs={'normalize_embeddings': True}
         )

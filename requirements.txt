@@ -11,6 +11,7 @@ sentence-transformers==2.2.2
 
 # Document Processing
 pypdf==3.17.1
+pymupdf==1.23.8  # PyMuPDF (fitz) - 더 강력한 PDF 추출
 python-docx==1.1.0
 
 # Utilities

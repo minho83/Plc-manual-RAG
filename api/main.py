@@ -64,7 +64,7 @@ async def startup_event():
     
     # OpenAI 초기화
     try:
-        openai_chat = OpenAIChat(model="gpt-3.5-turbo")  # 또는 "gpt-4"
+        openai_chat = OpenAIChat(model="gpt-4")  # GPT-4 사용 (더 정확한 답변)
         logger.info("✅ OpenAI chat initialized")
     except Exception as e:
         logger.error(f"❌ OpenAI initialization failed: {e}")
