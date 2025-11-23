@@ -330,6 +330,7 @@ chunk_size=2000, chunk_overlap=400
 3. OpenAI API 잔액: https://platform.openai.com/usage
 4. 디스크 공간: `df -h`
 
+** 서버 재시작 명령 : sudo systemctl restart plc-rag
 ## 🎓 사용 팁
 
 ### 좋은 질문 예시

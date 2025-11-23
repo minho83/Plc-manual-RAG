@@ -6,15 +6,16 @@ from pathlib import Path
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
-from fastapi import FastAPI, HTTPException, UploadFile, File, Request
+from fastapi import FastAPI, HTTPException, UploadFile, File, Request, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, FileResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from typing import List
 import logging
 from datetime import datetime
 import shutil
+import subprocess
 
 from utils.vector_store import VectorStore
 from utils.document_loader import ManualLoader
@@ -42,7 +43,7 @@ MANUAL_DIR.mkdir(parents=True, exist_ok=True)
 
 class QueryRequest(BaseModel):
     question: str
-    top_k: int = 3
+    top_k: int = 10  # 기술문서/카탈로그 최적화: 더 많은 검색 결과
 
 class ChatResponse(BaseModel):
     answer: str
@@ -149,6 +150,47 @@ async def upload_manuals(files: List[UploadFile] = File(...)):
         "total_chunks": len(chunks)
     }
 
+@app.get("/manuals/view/{filename}")
+async def view_manual(filename: str, page: int = Query(None, ge=1)):
+    """PDF 매뉴얼 파일을 반환합니다. page 파라미터가 있으면 해당 페이지로 이동합니다."""
+    # 보안: 경로 탐색 공격 방지
+    if ".." in filename or "/" in filename or "\\" in filename:
+        raise HTTPException(status_code=400, detail="Invalid filename")
+    
+    # 파일명이 PDF인지 확인
+    if not filename.endswith('.pdf'):
+        raise HTTPException(status_code=400, detail="Only PDF files are allowed")
+    
+    file_path = MANUAL_DIR / filename
+    
+    # 파일 존재 확인
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="File not found")
+    
+    # 파일이 실제로 MANUAL_DIR 내에 있는지 확인 (심볼릭 링크 공격 방지)
+    try:
+        file_path.resolve().relative_to(MANUAL_DIR.resolve())
+    except ValueError:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    # PDF 파일을 읽어서 반환 (브라우저에서 바로 보이도록)
+    with open(file_path, "rb") as f:
+        pdf_content = f.read()
+    
+    # Content-Disposition을 inline으로 설정하여 브라우저에서 바로 표시
+    headers = {
+        "Content-Disposition": f"inline; filename=\"{filename}\""
+    }
+    
+    # 페이지 번호가 있으면 URL fragment로 전달 (브라우저가 처리)
+    response = Response(
+        content=pdf_content,
+        media_type="application/pdf",
+        headers=headers
+    )
+    
+    return response
+
 @app.delete("/manuals/delete/{filename}")
 async def delete_manual(filename: str):
     file_path = MANUAL_DIR / filename
@@ -227,6 +269,122 @@ async def chat(request: QueryRequest):
         raise HTTPException(status_code=500, detail=f"OpenAI API error: {str(e)}")
     
     return ChatResponse(answer=answer, sources=sources)
+
+@app.post("/server/restart")
+async def restart_server():
+    """서버를 재시작합니다. systemd 서비스인 경우 systemctl restart를 실행합니다."""
+    try:
+        # 명령어 경로 찾기
+        sudo_path = shutil.which("sudo") or "/usr/bin/sudo"
+        systemctl_path = shutil.which("systemctl") or "/bin/systemctl"
+        
+        # systemd 서비스 재시작 시도 (sudo -n 옵션 사용)
+        result = subprocess.run(
+            [sudo_path, "-n", systemctl_path, "restart", "plc-rag"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            env=os.environ.copy()
+        )
+        
+        if result.returncode == 0:
+            logger.info("✅ Server restart command executed successfully")
+            return {
+                "status": "success",
+                "message": "서버 재시작 명령이 실행되었습니다. 잠시 후 페이지를 새로고침하세요."
+            }
+        else:
+            # sudo 없이 시도 (user 서비스인 경우)
+            result2 = subprocess.run(
+                [systemctl_path, "--user", "restart", "plc-rag"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                env=os.environ.copy()
+            )
+            
+            if result2.returncode == 0:
+                logger.info("✅ Server restart command executed successfully (user service)")
+                return {
+                    "status": "success",
+                    "message": "서버 재시작 명령이 실행되었습니다. 잠시 후 페이지를 새로고침하세요."
+                }
+            else:
+                logger.warning(f"⚠️  Restart failed: {result.stderr or result2.stderr}")
+                return {
+                    "status": "error",
+                    "message": f"재시작 실패: {result.stderr or result2.stderr}. SSH로 직접 재시작해주세요."
+                }
+    except subprocess.TimeoutExpired:
+        logger.error("❌ Restart command timeout")
+        return {
+            "status": "error",
+            "message": "재시작 명령이 시간 초과되었습니다."
+        }
+    except Exception as e:
+        logger.error(f"❌ Restart error: {e}")
+        return {
+            "status": "error",
+            "message": f"재시작 중 오류 발생: {str(e)}"
+        }
+
+@app.post("/server/stop")
+async def stop_server():
+    """서버를 중지합니다. systemd 서비스인 경우 systemctl stop을 실행합니다."""
+    try:
+        # 명령어 경로 찾기
+        sudo_path = shutil.which("sudo") or "/usr/bin/sudo"
+        systemctl_path = shutil.which("systemctl") or "/bin/systemctl"
+        
+        # systemd 서비스 중지 시도 (sudo -n 옵션 사용)
+        result = subprocess.run(
+            [sudo_path, "-n", systemctl_path, "stop", "plc-rag"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            env=os.environ.copy()
+        )
+        
+        if result.returncode == 0:
+            logger.info("✅ Server stop command executed successfully")
+            return {
+                "status": "success",
+                "message": "서버가 중지되었습니다."
+            }
+        else:
+            # sudo 없이 시도 (user 서비스인 경우)
+            result2 = subprocess.run(
+                [systemctl_path, "--user", "stop", "plc-rag"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                env=os.environ.copy()
+            )
+            
+            if result2.returncode == 0:
+                logger.info("✅ Server stop command executed successfully (user service)")
+                return {
+                    "status": "success",
+                    "message": "서버가 중지되었습니다."
+                }
+            else:
+                logger.warning(f"⚠️  Stop failed: {result.stderr or result2.stderr}")
+                return {
+                    "status": "error",
+                    "message": f"중지 실패: {result.stderr or result2.stderr}. SSH로 직접 중지해주세요."
+                }
+    except subprocess.TimeoutExpired:
+        logger.error("❌ Stop command timeout")
+        return {
+            "status": "error",
+            "message": "중지 명령이 시간 초과되었습니다."
+        }
+    except Exception as e:
+        logger.error(f"❌ Stop error: {e}")
+        return {
+            "status": "error",
+            "message": f"중지 중 오류 발생: {str(e)}"
+        }
 
 if __name__ == "__main__":
     import uvicorn

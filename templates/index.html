@@ -65,15 +65,52 @@
         }
         
         .main-content {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 20px;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
         }
         
-        @media (max-width: 1024px) {
-            .main-content {
-                grid-template-columns: 1fr;
-            }
+        .tabs {
+            display: flex;
+            background: #f8f9fa;
+            border-bottom: 2px solid #e9ecef;
+        }
+        
+        .tab {
+            flex: 1;
+            padding: 20px 30px;
+            text-align: center;
+            cursor: pointer;
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #666;
+            transition: all 0.3s;
+            border-bottom: 3px solid transparent;
+        }
+        
+        .tab:hover {
+            background: #e9ecef;
+            color: #667eea;
+        }
+        
+        .tab.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+            background: white;
+        }
+        
+        .tab-content {
+            display: none;
+            padding: 30px;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .full-width-panel {
+            width: 100%;
         }
         
         .panel {
@@ -159,7 +196,8 @@
         .chat-container {
             display: flex;
             flex-direction: column;
-            height: 600px;
+            height: calc(100vh - 400px);
+            min-height: 500px;
         }
         
         .chat-messages {
@@ -211,6 +249,25 @@
             border-radius: 5px;
             font-size: 0.9em;
             border-left: 3px solid #667eea;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .source-item:hover {
+            background: #e9ecef;
+            border-left-color: #764ba2;
+            transform: translateX(3px);
+        }
+        
+        .source-link {
+            color: #667eea;
+            text-decoration: none;
+            display: block;
+        }
+        
+        .source-link:hover {
+            color: #764ba2;
+            text-decoration: underline;
         }
         
         .chat-input-area {
@@ -301,54 +358,91 @@
         </div>
         
         <div class="main-content">
-            <div class="panel">
-                <h2>📁 매뉴얼 관리</h2>
-                
-                <div class="upload-area" id="uploadArea">
-                    <div class="upload-icon">📄</div>
-                    <h3>PDF 매뉴얼을 드래그하거나 클릭하세요</h3>
-                    <p style="color: #666; margin-top: 10px;">지원 형식: PDF</p>
-                    <input type="file" id="fileInput" accept=".pdf" multiple>
+            <div class="tabs">
+                <div class="tab active" onclick="switchTab('admin', event)">
+                    📁 매뉴얼 관리
                 </div>
-                
-                <div id="fileListContainer"></div>
-                
-                <button class="upload-btn" id="uploadBtn" disabled>
-                    📤 매뉴얼 업로드 및 인덱싱
-                </button>
-                
-                <div id="uploadStatus"></div>
-                
-                <h3 style="margin-top: 30px; color: #667eea;">등록된 매뉴얼</h3>
-                <div class="manual-list" id="manualList">
-                    <p style="text-align: center; color: #666;">로딩 중...</p>
+                <div class="tab" onclick="switchTab('chat', event)">
+                    💬 AI 검색
                 </div>
             </div>
             
-            <div class="panel">
-                <h2>💬 AI 매뉴얼 검색</h2>
-                
-                <div class="chat-container">
-                    <div class="chat-messages" id="chatMessages">
-                        <div class="message assistant">
-                            <div class="message-content">
-                                안녕하세요! PLC 매뉴얼에 대해 무엇이든 물어보세요.<br>
-                                예: "PLC 통신 설정 방법", "모터 제어 방법"
-                            </div>
-                        </div>
+            <div class="tab-content active" id="adminTab">
+                <div class="panel full-width-panel">
+                    <h2>📁 매뉴얼 관리</h2>
+                    
+                    <div class="upload-area" id="uploadArea">
+                        <div class="upload-icon">📄</div>
+                        <h3>PDF 매뉴얼을 드래그하거나 클릭하세요</h3>
+                        <p style="color: #666; margin-top: 10px;">지원 형식: PDF</p>
+                        <input type="file" id="fileInput" accept=".pdf" multiple>
                     </div>
                     
-                    <div class="chat-input-area">
-                        <input 
-                            type="text" 
-                            class="chat-input" 
-                            id="chatInput" 
-                            placeholder="질문을 입력하세요..."
-                            onkeypress="if(event.key==='Enter') sendMessage()"
-                        >
-                        <button class="send-btn" id="sendBtn" onclick="sendMessage()">
-                            전송
-                        </button>
+                    <div id="fileListContainer"></div>
+                    
+                    <button class="upload-btn" id="uploadBtn" disabled>
+                        📤 매뉴얼 업로드 및 인덱싱
+                    </button>
+                    
+                    <div id="uploadStatus"></div>
+                    
+                    <h3 style="margin-top: 30px; color: #667eea;">등록된 매뉴얼</h3>
+                    <div class="manual-list" id="manualList">
+                        <p style="text-align: center; color: #666;">로딩 중...</p>
+                    </div>
+                    
+                    <div style="margin-top: 40px; padding-top: 30px; border-top: 2px solid #e9ecef;">
+                        <h3 style="color: #667eea; margin-bottom: 15px;">서버 관리</h3>
+                        <div style="display: flex; gap: 10px;">
+                            <button 
+                                class="restart-btn" 
+                                id="restartBtn" 
+                                onclick="restartServer()"
+                                style="flex: 1; background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; border: none; padding: 15px 30px; border-radius: 10px; font-size: 1em; cursor: pointer; font-weight: bold;"
+                            >
+                                🔄 서버 재시작
+                            </button>
+                            <button 
+                                class="stop-btn" 
+                                id="stopBtn" 
+                                onclick="stopServer()"
+                                style="flex: 1; background: linear-gradient(135deg, #dc3545 0%, #c82333 100%); color: white; border: none; padding: 15px 30px; border-radius: 10px; font-size: 1em; cursor: pointer; font-weight: bold;"
+                            >
+                                ⏹️ 서버 중지
+                            </button>
+                        </div>
+                        <div id="restartStatus" style="margin-top: 15px;"></div>
+                        <div id="stopStatus" style="margin-top: 15px;"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="tab-content" id="chatTab">
+                <div class="panel full-width-panel">
+                    <h2>💬 AI 매뉴얼 검색</h2>
+                    
+                    <div class="chat-container">
+                        <div class="chat-messages" id="chatMessages">
+                            <div class="message assistant">
+                                <div class="message-content">
+                                    안녕하세요! PLC 매뉴얼에 대해 무엇이든 물어보세요.<br>
+                                    예: "PLC 통신 설정 방법", "모터 제어 방법"
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="chat-input-area">
+                            <input 
+                                type="text" 
+                                class="chat-input" 
+                                id="chatInput" 
+                                placeholder="질문을 입력하세요..."
+                                onkeypress="if(event.key==='Enter') sendMessage()"
+                            >
+                            <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+                                전송
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -363,6 +457,38 @@
             loadManualList();
             setupUploadArea();
         });
+        
+        function switchTab(tabName, evt) {
+            // 탭 버튼 활성화
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            if (evt && evt.target) {
+                evt.target.classList.add('active');
+            } else {
+                // 이벤트가 없으면 탭 이름으로 찾기
+                document.querySelectorAll('.tab').forEach(tab => {
+                    if (tab.textContent.includes(tabName === 'admin' ? '관리' : '검색')) {
+                        tab.classList.add('active');
+                    }
+                });
+            }
+            
+            // 탭 컨텐츠 표시
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            document.getElementById(tabName + 'Tab').classList.add('active');
+        }
+        
+        function openPDF(filename, page) {
+            let url = `/manuals/view/${encodeURIComponent(filename)}`;
+            if (page && page !== 'N/A') {
+                // PDF.js를 사용하는 브라우저의 경우 #page=N 형식으로 페이지 이동
+                url += `#page=${page}`;
+            }
+            window.open(url, '_blank');
+        }
         
         async function loadStats() {
             try {
@@ -583,17 +709,21 @@
                 if (data.sources && data.sources.length > 0) {
                     sourcesHtml = `
                         <div class="source-info">
-                            <strong>📚 참고 자료:</strong>
-                            ${data.sources.map((source, idx) => `
-                                <div class="source-item">
-                                    <div style="font-weight: bold;">
-                                        ${idx + 1}. ${source.source} - 페이지 ${source.page || 'N/A'}
+                            <strong>📚 참고 자료 (클릭하여 PDF 보기):</strong>
+                            ${data.sources.map((source, idx) => {
+                                const pageNum = source.page && source.page !== 'N/A' && !isNaN(source.page) ? parseInt(source.page) : null;
+                                const pageDisplay = source.page || 'N/A';
+                                return `
+                                <div class="source-item" onclick="openPDF('${escapeHtml(source.source)}', ${pageNum !== null ? pageNum : 'null'})">
+                                    <div style="font-weight: bold; color: #667eea;">
+                                        ${idx + 1}. ${escapeHtml(source.source)} - 페이지 ${pageDisplay}
                                     </div>
                                     <div style="font-size: 0.85em; color: #666; margin-top: 5px;">
-                                        "${source.preview}"
+                                        "${escapeHtml(source.preview)}"
                                     </div>
                                 </div>
-                            `).join('')}
+                                `;
+                            }).join('')}
                         </div>
                     `;
                 }
@@ -635,6 +765,103 @@
             const div = document.createElement('div');
             div.textContent = text;
             return div.innerHTML;
+        }
+        
+        async function restartServer() {
+            if (!confirm('서버를 재시작하시겠습니까? 재시작 중에는 잠시 서비스를 사용할 수 없습니다.')) {
+                return;
+            }
+            
+            const restartBtn = document.getElementById('restartBtn');
+            const statusDiv = document.getElementById('restartStatus');
+            
+            restartBtn.disabled = true;
+            restartBtn.textContent = '재시작 중...';
+            statusDiv.innerHTML = '<div class="status-message" style="background: #fff3cd; color: #856404;">⏳ 서버 재시작 중입니다...</div>';
+            
+            try {
+                const response = await fetch('/server/restart', {
+                    method: 'POST'
+                });
+                
+                const result = await response.json();
+                
+                if (result.status === 'success') {
+                    statusDiv.innerHTML = `
+                        <div class="status-message success">
+                            ✅ ${result.message}<br>
+                            <small>5초 후 자동으로 페이지를 새로고침합니다...</small>
+                        </div>
+                    `;
+                    
+                    // 5초 후 페이지 새로고침
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 5000);
+                } else {
+                    statusDiv.innerHTML = `
+                        <div class="status-message error">
+                            ❌ ${result.message}
+                        </div>
+                    `;
+                    restartBtn.disabled = false;
+                    restartBtn.textContent = '🔄 서버 재시작';
+                }
+            } catch (error) {
+                statusDiv.innerHTML = `
+                    <div class="status-message error">
+                        ❌ 오류: ${error.message}
+                    </div>
+                `;
+                restartBtn.disabled = false;
+                restartBtn.textContent = '🔄 서버 재시작';
+            }
+        }
+        
+        async function stopServer() {
+            if (!confirm('서버를 중지하시겠습니까? 중지 후에는 웹 서비스를 사용할 수 없습니다. SSH로 다시 시작해야 합니다.')) {
+                return;
+            }
+            
+            const stopBtn = document.getElementById('stopBtn');
+            const statusDiv = document.getElementById('stopStatus');
+            
+            stopBtn.disabled = true;
+            stopBtn.textContent = '중지 중...';
+            statusDiv.innerHTML = '<div class="status-message" style="background: #fff3cd; color: #856404;">⏳ 서버 중지 중입니다...</div>';
+            
+            try {
+                const response = await fetch('/server/stop', {
+                    method: 'POST'
+                });
+                
+                const result = await response.json();
+                
+                if (result.status === 'success') {
+                    statusDiv.innerHTML = `
+                        <div class="status-message success">
+                            ✅ ${result.message}<br>
+                            <small>서버가 중지되었습니다. SSH로 접속하여 다시 시작하세요.</small>
+                        </div>
+                    `;
+                } else {
+                    statusDiv.innerHTML = `
+                        <div class="status-message error">
+                            ❌ ${result.message}
+                        </div>
+                    `;
+                    stopBtn.disabled = false;
+                    stopBtn.textContent = '⏹️ 서버 중지';
+                }
+            } catch (error) {
+                statusDiv.innerHTML = `
+                    <div class="status-message error">
+                        ❌ 오류: ${error.message}
+                    </div>
+                `;
+                stopBtn.disabled = false;
+                stopBtn.textContent = '⏹️ 서버 중지';
+            }
         }
     </script>
 </body>
