@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PLC 매뉴얼 RAG 시스템</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            color: #667eea;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .stats {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        
+        .stat-box {
+            background: #f8f9fa;
+            padding: 15px 30px;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .stat-box .label {
+            font-size: 0.9em;
+            color: #666;
+        }
+        
+        .stat-box .value {
+            font-size: 1.8em;
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        
+        @media (max-width: 1024px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .panel {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        
+        .panel h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.8em;
+        }
+        
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            background: #f8f9fa;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .upload-area:hover {
+            background: #e9ecef;
+            border-color: #764ba2;
+        }
+        
+        .upload-icon {
+            font-size: 3em;
+            margin-bottom: 10px;
+        }
+        
+        #fileInput {
+            display: none;
+        }
+        
+        .file-list {
+            margin-top: 20px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .file-item {
+            background: #f8f9fa;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .file-item .remove {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        
+        .upload-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 10px;
+            font-size: 1.1em;
+            cursor: pointer;
+            margin-top: 20px;
+            width: 100%;
+            font-weight: bold;
+        }
+        
+        .upload-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .chat-container {
+            display: flex;
+            flex-direction: column;
+            height: 600px;
+        }
+        
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .message {
+            margin-bottom: 20px;
+        }
+        
+        .message.user {
+            text-align: right;
+        }
+        
+        .message-content {
+            display: inline-block;
+            max-width: 80%;
+            padding: 15px 20px;
+            border-radius: 15px;
+            text-align: left;
+        }
+        
+        .message.user .message-content {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .message.assistant .message-content {
+            background: white;
+            border: 2px solid #e9ecef;
+            color: #333;
+        }
+        
+        .source-info {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #e9ecef;
+        }
+        
+        .source-item {
+            background: #f8f9fa;
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 5px;
+            font-size: 0.9em;
+            border-left: 3px solid #667eea;
+        }
+        
+        .chat-input-area {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .chat-input {
+            flex: 1;
+            padding: 15px;
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            font-size: 1em;
+        }
+        
+        .send-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        
+        .manual-list {
+            margin-top: 20px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .manual-item {
+            background: #f8f9fa;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .manual-item button {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        
+        .status-message {
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            text-align: center;
+        }
+        
+        .status-message.success {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status-message.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 PLC 매뉴얼 RAG 시스템</h1>
+            <p>PLC 및 제어기기 매뉴얼 AI 검색 시스템</p>
+            <div class="stats">
+                <div class="stat-box">
+                    <div class="label">등록된 매뉴얼</div>
+                    <div class="value" id="manualCount">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="label">인덱싱된 문서</div>
+                    <div class="value" id="docCount">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="label">시스템 상태</div>
+                    <div class="value" id="systemStatus">✅</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="main-content">
+            <div class="panel">
+                <h2>📁 매뉴얼 관리</h2>
+                
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📄</div>
+                    <h3>PDF 매뉴얼을 드래그하거나 클릭하세요</h3>
+                    <p style="color: #666; margin-top: 10px;">지원 형식: PDF</p>
+                    <input type="file" id="fileInput" accept=".pdf" multiple>
+                </div>
+                
+                <div id="fileListContainer"></div>
+                
+                <button class="upload-btn" id="uploadBtn" disabled>
+                    📤 매뉴얼 업로드 및 인덱싱
+                </button>
+                
+                <div id="uploadStatus"></div>
+                
+                <h3 style="margin-top: 30px; color: #667eea;">등록된 매뉴얼</h3>
+                <div class="manual-list" id="manualList">
+                    <p style="text-align: center; color: #666;">로딩 중...</p>
+                </div>
+            </div>
+            
+            <div class="panel">
+                <h2>💬 AI 매뉴얼 검색</h2>
+                
+                <div class="chat-container">
+                    <div class="chat-messages" id="chatMessages">
+                        <div class="message assistant">
+                            <div class="message-content">
+                                안녕하세요! PLC 매뉴얼에 대해 무엇이든 물어보세요.<br>
+                                예: "PLC 통신 설정 방법", "모터 제어 방법"
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="chat-input-area">
+                        <input 
+                            type="text" 
+                            class="chat-input" 
+                            id="chatInput" 
+                            placeholder="질문을 입력하세요..."
+                            onkeypress="if(event.key==='Enter') sendMessage()"
+                        >
+                        <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+                            전송
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let selectedFiles = [];
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            loadStats();
+            loadManualList();
+            setupUploadArea();
+        });
+        
+        async function loadStats() {
+            try {
+                const response = await fetch('/stats');
+                const data = await response.json();
+                document.getElementById('docCount').textContent = data.document_count || 0;
+            } catch (error) {
+                console.error('Stats error:', error);
+            }
+            
+            try {
+                const response = await fetch('/manuals/list');
+                const data = await response.json();
+                document.getElementById('manualCount').textContent = data.manuals.length;
+            } catch (error) {
+                console.error('Manual count error:', error);
+            }
+        }
+        
+        async function loadManualList() {
+            try {
+                const response = await fetch('/manuals/list');
+                const data = await response.json();
+                
+                const listContainer = document.getElementById('manualList');
+                
+                if (data.manuals.length === 0) {
+                    listContainer.innerHTML = '<p style="text-align: center; color: #666;">등록된 매뉴얼이 없습니다.</p>';
+                    return;
+                }
+                
+                listContainer.innerHTML = data.manuals.map(manual => `
+                    <div class="manual-item">
+                        <div>
+                            <div style="font-weight: bold;">📄 ${manual.name}</div>
+                            <div style="color: #666; font-size: 0.9em;">${formatBytes(manual.size)}</div>
+                        </div>
+                        <button onclick="deleteManual('${manual.name}')">🗑️ 삭제</button>
+                    </div>
+                `).join('');
+                
+            } catch (error) {
+                console.error('List error:', error);
+            }
+        }
+        
+        function setupUploadArea() {
+            const uploadArea = document.getElementById('uploadArea');
+            const fileInput = document.getElementById('fileInput');
+            
+            uploadArea.addEventListener('click', () => fileInput.click());
+            
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+            });
+            
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                handleFiles(e.dataTransfer.files);
+            });
+            
+            fileInput.addEventListener('change', (e) => {
+                handleFiles(e.target.files);
+            });
+        }
+        
+        function handleFiles(files) {
+            const pdfFiles = Array.from(files).filter(file => file.type === 'application/pdf');
+            
+            if (pdfFiles.length === 0) {
+                alert('PDF 파일만 업로드 가능합니다.');
+                return;
+            }
+            
+            selectedFiles = [...selectedFiles, ...pdfFiles];
+            displayFileList();
+            document.getElementById('uploadBtn').disabled = false;
+        }
+        
+        function displayFileList() {
+            const container = document.getElementById('fileListContainer');
+            
+            if (selectedFiles.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+            
+            container.innerHTML = `
+                <div class="file-list">
+                    ${selectedFiles.map((file, index) => `
+                        <div class="file-item">
+                            <div>
+                                <div style="font-weight: bold;">${file.name}</div>
+                                <div style="color: #666;">${formatBytes(file.size)}</div>
+                            </div>
+                            <button class="remove" onclick="removeFile(${index})">제거</button>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+        
+        function removeFile(index) {
+            selectedFiles.splice(index, 1);
+            displayFileList();
+            
+            if (selectedFiles.length === 0) {
+                document.getElementById('uploadBtn').disabled = true;
+            }
+        }
+        
+        document.getElementById('uploadBtn').addEventListener('click', async () => {
+            if (selectedFiles.length === 0) return;
+            
+            const uploadBtn = document.getElementById('uploadBtn');
+            const statusDiv = document.getElementById('uploadStatus');
+            
+            uploadBtn.disabled = true;
+            uploadBtn.textContent = '업로드 중...';
+            
+            const formData = new FormData();
+            selectedFiles.forEach(file => {
+                formData.append('files', file);
+            });
+            
+            try {
+                const response = await fetch('/manuals/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    statusDiv.innerHTML = `
+                        <div class="status-message success">
+                            ✅ ${result.uploaded_count}개 파일 업로드 완료!
+                        </div>
+                    `;
+                    
+                    selectedFiles = [];
+                    displayFileList();
+                    loadStats();
+                    loadManualList();
+                    
+                    setTimeout(() => {
+                        statusDiv.innerHTML = '';
+                    }, 5000);
+                } else {
+                    throw new Error(result.detail || '업로드 실패');
+                }
+                
+            } catch (error) {
+                statusDiv.innerHTML = `
+                    <div class="status-message error">
+                        ❌ 오류: ${error.message}
+                    </div>
+                `;
+            } finally {
+                uploadBtn.disabled = false;
+                uploadBtn.textContent = '📤 매뉴얼 업로드 및 인덱싱';
+            }
+        });
+        
+        async function deleteManual(filename) {
+            if (!confirm(`"${filename}"을(를) 삭제하시겠습니까?`)) return;
+            
+            try {
+                const response = await fetch(`/manuals/delete/${encodeURIComponent(filename)}`, {
+                    method: 'DELETE'
+                });
+                
+                if (response.ok) {
+                    loadStats();
+                    loadManualList();
+                } else {
+                    alert('삭제 실패');
+                }
+            } catch (error) {
+                alert('삭제 중 오류: ' + error.message);
+            }
+        }
+        
+        async function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const question = input.value.trim();
+            
+            if (!question) return;
+            
+            const messagesDiv = document.getElementById('chatMessages');
+            const sendBtn = document.getElementById('sendBtn');
+            
+            messagesDiv.innerHTML += `
+                <div class="message user">
+                    <div class="message-content">${escapeHtml(question)}</div>
+                </div>
+            `;
+            
+            input.value = '';
+            input.disabled = true;
+            sendBtn.disabled = true;
+            sendBtn.textContent = '...';
+            
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            
+            try {
+                const response = await fetch('/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ question: question, top_k: 3 })
+                });
+                
+                const data = await response.json();
+                
+                let sourcesHtml = '';
+                if (data.sources && data.sources.length > 0) {
+                    sourcesHtml = `
+                        <div class="source-info">
+                            <strong>📚 참고 자료:</strong>
+                            ${data.sources.map((source, idx) => `
+                                <div class="source-item">
+                                    <div style="font-weight: bold;">
+                                        ${idx + 1}. ${source.source} - 페이지 ${source.page || 'N/A'}
+                                    </div>
+                                    <div style="font-size: 0.85em; color: #666; margin-top: 5px;">
+                                        "${source.preview}"
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    `;
+                }
+                
+                messagesDiv.innerHTML += `
+                    <div class="message assistant">
+                        <div class="message-content">
+                            ${escapeHtml(data.answer).replace(/\n/g, '<br>')}
+                            ${sourcesHtml}
+                        </div>
+                    </div>
+                `;
+                
+            } catch (error) {
+                messagesDiv.innerHTML += `
+                    <div class="message assistant">
+                        <div class="message-content" style="color: #dc3545;">
+                            ❌ 오류: ${error.message}
+                        </div>
+                    </div>
+                `;
+            } finally {
+                input.disabled = false;
+                sendBtn.disabled = false;
+                sendBtn.textContent = '전송';
+                messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            }
+        }
+        
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+        }
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
