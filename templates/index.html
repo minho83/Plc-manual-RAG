@@ -334,42 +334,140 @@
             background: #f8d7da;
             color: #721c24;
         }
+        
+        .loading-bar {
+            width: 100%;
+            height: 4px;
+            background: #e9ecef;
+            border-radius: 2px;
+            overflow: hidden;
+            margin: 10px 0;
+            display: none;
+        }
+        
+        .loading-bar.active {
+            display: block;
+        }
+        
+        .loading-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 50%, #667eea 100%);
+            background-size: 200% 100%;
+            animation: loading 1.5s ease-in-out infinite;
+            border-radius: 2px;
+        }
+        
+        @keyframes loading {
+            0% {
+                background-position: 200% 0;
+            }
+            100% {
+                background-position: -200% 0;
+            }
+        }
+        
+        .loading-text {
+            text-align: center;
+            color: #667eea;
+            font-weight: bold;
+            margin-top: 10px;
+            display: none;
+        }
+        
+        .loading-text.active {
+            display: block;
+        }
+        
+        .chat-loading {
+            text-align: center;
+            padding: 20px;
+            color: #667eea;
+        }
+        
+        .chat-loading .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
     </style>
 </head>
 <body>
     <div class="container">
         <div class="header">
             <h1>🤖 PLC 매뉴얼 RAG 시스템</h1>
-            <p>PLC 및 제어기기 매뉴얼 AI 검색 시스템</p>
-            <div class="stats">
-                <div class="stat-box">
-                    <div class="label">등록된 매뉴얼</div>
-                    <div class="value" id="manualCount">0</div>
-                </div>
-                <div class="stat-box">
-                    <div class="label">인덱싱된 문서</div>
-                    <div class="value" id="docCount">0</div>
-                </div>
-                <div class="stat-box">
-                    <div class="label">시스템 상태</div>
-                    <div class="value" id="systemStatus">✅</div>
-                </div>
-            </div>
         </div>
         
         <div class="main-content">
             <div class="tabs">
-                <div class="tab active" onclick="switchTab('admin', event)">
-                    📁 매뉴얼 관리
-                </div>
-                <div class="tab" onclick="switchTab('chat', event)">
+                <div class="tab active" onclick="switchTab('chat', event)">
                     💬 AI 검색
+                </div>
+                <div class="tab" onclick="switchTab('admin', event)">
+                    📁 매뉴얼 관리
                 </div>
             </div>
             
-            <div class="tab-content active" id="adminTab">
+            <div class="tab-content active" id="chatTab">
+                <div class="panel full-width-panel">
+                    <h2>💬 AI 매뉴얼 검색</h2>
+                    
+                    <div class="chat-container">
+                        <div class="chat-messages" id="chatMessages">
+                            <div class="message assistant">
+                                <div class="message-content">
+                                    안녕하세요! PLC 매뉴얼에 대해 무엇이든 물어보세요.<br>
+                                    예: "PLC 통신 설정 방법", "모터 제어 방법"
+                                </div>
+                            </div>
+                        </div>
+                        <div class="chat-loading" id="chatLoading" style="display: none;">
+                            <div class="spinner"></div>
+                            <div>검색 중... AI가 답변을 생성하고 있습니다.</div>
+                        </div>
+                        
+                        <div class="chat-input-area">
+                            <input 
+                                type="text" 
+                                class="chat-input" 
+                                id="chatInput" 
+                                placeholder="질문을 입력하세요..."
+                                onkeypress="if(event.key==='Enter') sendMessage()"
+                            >
+                            <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+                                전송
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="tab-content" id="adminTab">
                 <div class="panel full-width-panel">
                     <h2>📁 매뉴얼 관리</h2>
+                    
+                    <div class="stats" style="margin: 20px 0; justify-content: flex-start;">
+                        <div class="stat-box">
+                            <div class="label">등록된 매뉴얼</div>
+                            <div class="value" id="manualCount">0</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="label">인덱싱된 문서</div>
+                            <div class="value" id="docCount">0</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="label">시스템 상태</div>
+                            <div class="value" id="systemStatus">✅</div>
+                        </div>
+                    </div>
                     
                     <div class="upload-area" id="uploadArea">
                         <div class="upload-icon">📄</div>
@@ -383,6 +481,13 @@
                     <button class="upload-btn" id="uploadBtn" disabled>
                         📤 매뉴얼 업로드 및 인덱싱
                     </button>
+                    
+                    <div class="loading-bar" id="uploadLoadingBar">
+                        <div class="loading-bar-fill"></div>
+                    </div>
+                    <div class="loading-text" id="uploadLoadingText">
+                        ⏳ 업로드 및 인덱싱 중... 잠시만 기다려주세요.
+                    </div>
                     
                     <div id="uploadStatus"></div>
                     
@@ -417,35 +522,6 @@
                 </div>
             </div>
             
-            <div class="tab-content" id="chatTab">
-                <div class="panel full-width-panel">
-                    <h2>💬 AI 매뉴얼 검색</h2>
-                    
-                    <div class="chat-container">
-                        <div class="chat-messages" id="chatMessages">
-                            <div class="message assistant">
-                                <div class="message-content">
-                                    안녕하세요! PLC 매뉴얼에 대해 무엇이든 물어보세요.<br>
-                                    예: "PLC 통신 설정 방법", "모터 제어 방법"
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <div class="chat-input-area">
-                            <input 
-                                type="text" 
-                                class="chat-input" 
-                                id="chatInput" 
-                                placeholder="질문을 입력하세요..."
-                                onkeypress="if(event.key==='Enter') sendMessage()"
-                            >
-                            <button class="send-btn" id="sendBtn" onclick="sendMessage()">
-                                전송
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
         </div>
     </div>
     
@@ -453,9 +529,12 @@
         let selectedFiles = [];
         
         document.addEventListener('DOMContentLoaded', () => {
-            loadStats();
             loadManualList();
             setupUploadArea();
+            // 매뉴얼 관리 탭이 활성화될 때만 통계 로드
+            if (document.getElementById('adminTab').classList.contains('active')) {
+                loadStats();
+            }
         });
         
         function switchTab(tabName, evt) {
@@ -479,6 +558,11 @@
                 content.classList.remove('active');
             });
             document.getElementById(tabName + 'Tab').classList.add('active');
+            
+            // 매뉴얼 관리 탭으로 전환 시 통계 로드
+            if (tabName === 'admin') {
+                loadStats();
+            }
         }
         
         function openPDF(filename, page) {
@@ -494,7 +578,22 @@
             try {
                 const response = await fetch('/stats');
                 const data = await response.json();
-                document.getElementById('docCount').textContent = data.document_count || 0;
+                const docCountEl = document.getElementById('docCount');
+                if (docCountEl) {
+                    docCountEl.textContent = data.document_count || 0;
+                }
+                
+                // 시스템 상태 업데이트
+                const systemStatusEl = document.getElementById('systemStatus');
+                if (systemStatusEl) {
+                    if (data.status === 'ready' && data.openai_ready) {
+                        systemStatusEl.textContent = '✅';
+                    } else if (data.status === 'not_initialized') {
+                        systemStatusEl.textContent = '⚠️';
+                    } else {
+                        systemStatusEl.textContent = '❌';
+                    }
+                }
             } catch (error) {
                 console.error('Stats error:', error);
             }
@@ -502,7 +601,10 @@
             try {
                 const response = await fetch('/manuals/list');
                 const data = await response.json();
-                document.getElementById('manualCount').textContent = data.manuals.length;
+                const manualCountEl = document.getElementById('manualCount');
+                if (manualCountEl) {
+                    manualCountEl.textContent = data.manuals.length;
+                }
             } catch (error) {
                 console.error('Manual count error:', error);
             }
@@ -609,6 +711,11 @@
             uploadBtn.disabled = true;
             uploadBtn.textContent = '업로드 중...';
             
+            // 로딩 바 표시
+            document.getElementById('uploadLoadingBar').classList.add('active');
+            document.getElementById('uploadLoadingText').classList.add('active');
+            statusDiv.innerHTML = '';
+            
             const formData = new FormData();
             selectedFiles.forEach(file => {
                 formData.append('files', file);
@@ -623,9 +730,13 @@
                 const result = await response.json();
                 
                 if (response.ok) {
+                    // 로딩 바 숨기기
+                    document.getElementById('uploadLoadingBar').classList.remove('active');
+                    document.getElementById('uploadLoadingText').classList.remove('active');
+                    
                     statusDiv.innerHTML = `
                         <div class="status-message success">
-                            ✅ ${result.uploaded_count}개 파일 업로드 완료!
+                            ✅ ${result.uploaded_count}개 파일 업로드 완료! (${result.total_chunks}개 청크 인덱싱됨)
                         </div>
                     `;
                     
@@ -642,6 +753,10 @@
                 }
                 
             } catch (error) {
+                // 로딩 바 숨기기
+                document.getElementById('uploadLoadingBar').classList.remove('active');
+                document.getElementById('uploadLoadingText').classList.remove('active');
+                
                 statusDiv.innerHTML = `
                     <div class="status-message error">
                         ❌ 오류: ${error.message}
@@ -680,6 +795,7 @@
             
             const messagesDiv = document.getElementById('chatMessages');
             const sendBtn = document.getElementById('sendBtn');
+            const chatLoading = document.getElementById('chatLoading');
             
             messagesDiv.innerHTML += `
                 <div class="message user">
@@ -692,6 +808,8 @@
             sendBtn.disabled = true;
             sendBtn.textContent = '...';
             
+            // 로딩 표시
+            chatLoading.style.display = 'block';
             messagesDiv.scrollTop = messagesDiv.scrollHeight;
             
             try {
@@ -728,6 +846,9 @@
                     `;
                 }
                 
+                // 로딩 숨기기
+                chatLoading.style.display = 'none';
+                
                 messagesDiv.innerHTML += `
                     <div class="message assistant">
                         <div class="message-content">
@@ -738,6 +859,9 @@
                 `;
                 
             } catch (error) {
+                // 로딩 숨기기
+                chatLoading.style.display = 'none';
+                
                 messagesDiv.innerHTML += `
                     <div class="message assistant">
                         <div class="message-content" style="color: #dc3545;">

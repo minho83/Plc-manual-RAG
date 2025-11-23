@@ -88,14 +88,14 @@ async def get_stats():
         return {"document_count": 0, "status": "not_initialized"}
     
     try:
-        collection = vector_store.vectorstore._collection
-        count = collection.count()
+        count = vector_store.get_document_count()
         return {
             "document_count": count,
             "status": "ready",
             "openai_ready": openai_chat is not None
         }
-    except:
+    except Exception as e:
+        logger.error(f"❌ Stats error: {e}")
         return {"document_count": 0, "status": "error"}
 
 @app.get("/manuals/list")
@@ -274,12 +274,29 @@ async def chat(request: QueryRequest):
 async def restart_server():
     """서버를 재시작합니다. systemd 서비스인 경우 systemctl restart를 실행합니다."""
     try:
-        # 명령어 경로 찾기
-        sudo_path = shutil.which("sudo") or "/usr/bin/sudo"
         systemctl_path = shutil.which("systemctl") or "/bin/systemctl"
+        sudo_path = shutil.which("sudo") or "/usr/bin/sudo"
         
-        # systemd 서비스 재시작 시도 (sudo -n 옵션 사용)
-        result = subprocess.run(
+        # 방법 1: systemctl --user 시도 (user 서비스인 경우)
+        logger.info("🔄 Attempting restart via systemctl --user...")
+        result1 = subprocess.run(
+            [systemctl_path, "--user", "restart", "plc-rag"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            env=os.environ.copy()
+        )
+        
+        if result1.returncode == 0:
+            logger.info("✅ Server restart command executed successfully (user service)")
+            return {
+                "status": "success",
+                "message": "서버 재시작 명령이 실행되었습니다. 잠시 후 페이지를 새로고침하세요."
+            }
+        
+        # 방법 2: sudo systemctl 시도 (system 서비스인 경우)
+        logger.info("🔄 Attempting restart via sudo systemctl...")
+        result2 = subprocess.run(
             [sudo_path, "-n", systemctl_path, "restart", "plc-rag"],
             capture_output=True,
             text=True,
@@ -287,34 +304,45 @@ async def restart_server():
             env=os.environ.copy()
         )
         
-        if result.returncode == 0:
-            logger.info("✅ Server restart command executed successfully")
+        if result2.returncode == 0:
+            logger.info("✅ Server restart command executed successfully (system service)")
             return {
                 "status": "success",
                 "message": "서버 재시작 명령이 실행되었습니다. 잠시 후 페이지를 새로고침하세요."
             }
-        else:
-            # sudo 없이 시도 (user 서비스인 경우)
-            result2 = subprocess.run(
-                [systemctl_path, "--user", "restart", "plc-rag"],
-                capture_output=True,
-                text=True,
-                timeout=10,
-                env=os.environ.copy()
-            )
-            
-            if result2.returncode == 0:
-                logger.info("✅ Server restart command executed successfully (user service)")
-                return {
-                    "status": "success",
-                    "message": "서버 재시작 명령이 실행되었습니다. 잠시 후 페이지를 새로고침하세요."
-                }
-            else:
-                logger.warning(f"⚠️  Restart failed: {result.stderr or result2.stderr}")
-                return {
-                    "status": "error",
-                    "message": f"재시작 실패: {result.stderr or result2.stderr}. SSH로 직접 재시작해주세요."
-                }
+        
+        # 방법 3: 직접 systemctl 시도 (현재 사용자가 권한이 있는 경우)
+        logger.info("🔄 Attempting restart via systemctl (no sudo)...")
+        result3 = subprocess.run(
+            [systemctl_path, "restart", "plc-rag"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            env=os.environ.copy()
+        )
+        
+        if result3.returncode == 0:
+            logger.info("✅ Server restart command executed successfully (direct)")
+            return {
+                "status": "success",
+                "message": "서버 재시작 명령이 실행되었습니다. 잠시 후 페이지를 새로고침하세요."
+            }
+        
+        # 모든 방법 실패
+        error_msg = f"재시작 실패:\n"
+        if result1.stderr:
+            error_msg += f"- systemctl --user: {result1.stderr.strip()}\n"
+        if result2.stderr:
+            error_msg += f"- sudo systemctl: {result2.stderr.strip()}\n"
+        if result3.stderr:
+            error_msg += f"- systemctl: {result3.stderr.strip()}\n"
+        
+        logger.warning(f"⚠️  Restart failed: {error_msg}")
+        return {
+            "status": "error",
+            "message": f"{error_msg}SSH로 직접 재시작하거나 sudoers 설정을 확인해주세요."
+        }
+        
     except subprocess.TimeoutExpired:
         logger.error("❌ Restart command timeout")
         return {
@@ -332,12 +360,29 @@ async def restart_server():
 async def stop_server():
     """서버를 중지합니다. systemd 서비스인 경우 systemctl stop을 실행합니다."""
     try:
-        # 명령어 경로 찾기
-        sudo_path = shutil.which("sudo") or "/usr/bin/sudo"
         systemctl_path = shutil.which("systemctl") or "/bin/systemctl"
+        sudo_path = shutil.which("sudo") or "/usr/bin/sudo"
         
-        # systemd 서비스 중지 시도 (sudo -n 옵션 사용)
-        result = subprocess.run(
+        # 방법 1: systemctl --user 시도 (user 서비스인 경우)
+        logger.info("🛑 Attempting stop via systemctl --user...")
+        result1 = subprocess.run(
+            [systemctl_path, "--user", "stop", "plc-rag"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            env=os.environ.copy()
+        )
+        
+        if result1.returncode == 0:
+            logger.info("✅ Server stop command executed successfully (user service)")
+            return {
+                "status": "success",
+                "message": "서버가 중지되었습니다."
+            }
+        
+        # 방법 2: sudo systemctl 시도 (system 서비스인 경우)
+        logger.info("🛑 Attempting stop via sudo systemctl...")
+        result2 = subprocess.run(
             [sudo_path, "-n", systemctl_path, "stop", "plc-rag"],
             capture_output=True,
             text=True,
@@ -345,34 +390,45 @@ async def stop_server():
             env=os.environ.copy()
         )
         
-        if result.returncode == 0:
-            logger.info("✅ Server stop command executed successfully")
+        if result2.returncode == 0:
+            logger.info("✅ Server stop command executed successfully (system service)")
             return {
                 "status": "success",
                 "message": "서버가 중지되었습니다."
             }
-        else:
-            # sudo 없이 시도 (user 서비스인 경우)
-            result2 = subprocess.run(
-                [systemctl_path, "--user", "stop", "plc-rag"],
-                capture_output=True,
-                text=True,
-                timeout=10,
-                env=os.environ.copy()
-            )
-            
-            if result2.returncode == 0:
-                logger.info("✅ Server stop command executed successfully (user service)")
-                return {
-                    "status": "success",
-                    "message": "서버가 중지되었습니다."
-                }
-            else:
-                logger.warning(f"⚠️  Stop failed: {result.stderr or result2.stderr}")
-                return {
-                    "status": "error",
-                    "message": f"중지 실패: {result.stderr or result2.stderr}. SSH로 직접 중지해주세요."
-                }
+        
+        # 방법 3: 직접 systemctl 시도 (현재 사용자가 권한이 있는 경우)
+        logger.info("🛑 Attempting stop via systemctl (no sudo)...")
+        result3 = subprocess.run(
+            [systemctl_path, "stop", "plc-rag"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            env=os.environ.copy()
+        )
+        
+        if result3.returncode == 0:
+            logger.info("✅ Server stop command executed successfully (direct)")
+            return {
+                "status": "success",
+                "message": "서버가 중지되었습니다."
+            }
+        
+        # 모든 방법 실패
+        error_msg = f"중지 실패:\n"
+        if result1.stderr:
+            error_msg += f"- systemctl --user: {result1.stderr.strip()}\n"
+        if result2.stderr:
+            error_msg += f"- sudo systemctl: {result2.stderr.strip()}\n"
+        if result3.stderr:
+            error_msg += f"- systemctl: {result3.stderr.strip()}\n"
+        
+        logger.warning(f"⚠️  Stop failed: {error_msg}")
+        return {
+            "status": "error",
+            "message": f"{error_msg}SSH로 직접 중지하거나 sudoers 설정을 확인해주세요."
+        }
+        
     except subprocess.TimeoutExpired:
         logger.error("❌ Stop command timeout")
         return {

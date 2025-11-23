@@ -4,7 +4,7 @@ PDF 매뉴얼 로더 (하이브리드 방식: PyPDFLoader + PyMuPDF)
 import os
 from typing import List
 from pathlib import Path
-from langchain.document_loaders import PyPDFLoader
+from langchain_community.document_loaders import PyPDFLoader
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from langchain.schema import Document
 import logging

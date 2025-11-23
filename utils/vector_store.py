@@ -1,10 +1,11 @@
 """
-ChromaDB 벡터 스토어 관리
+FAISS 벡터 스토어 관리 (대용량 데이터 최적화)
 """
-from langchain.vectorstores import Chroma
-from langchain.embeddings import HuggingFaceEmbeddings
+from langchain_community.vectorstores import FAISS
+from langchain_community.embeddings import HuggingFaceEmbeddings
 from typing import List
 from langchain.schema import Document
+from pathlib import Path
 import logging
 
 logger = logging.getLogger(__name__)
@@ -12,10 +13,12 @@ logger = logging.getLogger(__name__)
 class VectorStore:
     def __init__(self, 
                  persist_directory: str = "vectordb",
-                 collection_name: str = "plc_manuals"):
+                 index_name: str = "faiss_index"):
         
-        self.persist_directory = persist_directory
-        self.collection_name = collection_name
+        self.persist_directory = Path(persist_directory)
+        self.persist_directory.mkdir(parents=True, exist_ok=True)
+        self.index_name = index_name
+        self.index_path = self.persist_directory / index_name
         
         logger.info("🔧 Loading embedding model...")
         self.embeddings = HuggingFaceEmbeddings(
@@ -27,30 +30,63 @@ class VectorStore:
         self.vectorstore = None
         
     def create_vectorstore(self, documents: List[Document]):
-        """벡터 스토어 생성"""
-        logger.info(f"🗄️  Creating vector store with {len(documents)} documents")
+        """벡터 스토어 생성 및 저장"""
+        logger.info(f"🗄️  Creating FAISS vector store with {len(documents)} documents")
         
-        self.vectorstore = Chroma.from_documents(
+        # FAISS 벡터 스토어 생성
+        self.vectorstore = FAISS.from_documents(
             documents=documents,
-            embedding=self.embeddings,
-            persist_directory=self.persist_directory,
-            collection_name=self.collection_name
+            embedding=self.embeddings
         )
         
-        self.vectorstore.persist()
-        logger.info("✅ Vector store created and persisted")
+        # FAISS 인덱스 저장
+        self.vectorstore.save_local(str(self.index_path))
+        logger.info(f"✅ FAISS vector store created and saved to {self.index_path}")
         
     def load_vectorstore(self):
-        """기존 벡터 스토어 로드"""
-        logger.info("📥 Loading existing vector store")
+        """기존 FAISS 벡터 스토어 로드"""
+        logger.info(f"📥 Loading existing FAISS vector store from {self.index_path}")
         
-        self.vectorstore = Chroma(
-            persist_directory=self.persist_directory,
-            embedding_function=self.embeddings,
-            collection_name=self.collection_name
-        )
+        # FAISS 인덱스 파일 확인
+        index_file = self.index_path / "index.faiss"
+        pkl_file = self.index_path / "index.pkl"
         
-        return self.vectorstore
+        if not index_file.exists() or not pkl_file.exists():
+            logger.warning(f"⚠️  FAISS index not found at {self.index_path}")
+            return None
+        
+        try:
+            # 최신 langchain_community에서는 allow_dangerous_deserialization 파라미터가 제거됨
+            # 파라미터 없이 시도
+            try:
+                self.vectorstore = FAISS.load_local(
+                    str(self.index_path),
+                    self.embeddings
+                )
+            except TypeError:
+                # 구버전 호환성을 위해 allow_dangerous_deserialization 시도
+                self.vectorstore = FAISS.load_local(
+                    str(self.index_path),
+                    self.embeddings,
+                    allow_dangerous_deserialization=True
+                )
+            
+            logger.info("✅ FAISS vector store loaded successfully")
+            return self.vectorstore
+        except Exception as e:
+            logger.error(f"❌ Failed to load FAISS vector store: {e}")
+            return None
+    
+    def get_document_count(self) -> int:
+        """벡터 스토어의 문서 개수 반환"""
+        if not self.vectorstore:
+            return 0
+        
+        try:
+            # FAISS는 index.ntotal으로 문서 개수 확인
+            return self.vectorstore.index.ntotal
+        except:
+            return 0
     
     def search(self, query: str, k: int = 10):
         """
@@ -66,10 +102,15 @@ class VectorStore:
         - 유사도 임계값: 1.0 (엄격한 필터링)
         """
         if not self.vectorstore:
-            self.load_vectorstore()
+            loaded = self.load_vectorstore()
+            if not loaded:
+                logger.warning("⚠️  Vector store not available for search")
+                return []
         
         # 더 많은 후보 검색 (필터링 전)
         search_k = min(k * 2, 25)  # 필터링을 위해 더 많이 검색
+        
+        # FAISS similarity_search_with_score
         results_with_score = self.vectorstore.similarity_search_with_score(query, k=search_k)
         
         # 점수 로깅
@@ -77,10 +118,11 @@ class VectorStore:
             scores = [score for _, score in results_with_score]
             logger.info(f"🔍 Search scores: min={min(scores):.3f}, max={max(scores):.3f}, avg={sum(scores)/len(scores):.3f}")
         
-        # 유사도 점수로 정렬 (낮을수록 유사)
+        # 유사도 점수로 정렬 (낮을수록 유사 - FAISS는 거리 기반)
         sorted_results = sorted(results_with_score, key=lambda x: x[1])
         
         # 상위 k개 결과 선택 (유사도 임계값 1.0 이하 - 엄격한 필터링)
+        # FAISS는 L2 거리를 사용하므로 값이 작을수록 유사
         filtered_results = []
         for doc, score in sorted_results:
             if len(filtered_results) >= k:
